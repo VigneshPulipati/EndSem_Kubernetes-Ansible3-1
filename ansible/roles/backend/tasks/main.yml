@@ -1,0 +1,94 @@
+---
+# Backend role: build (optionally local) and deploy WAR to Tomcat
+- name: Build backend on control node
+  when: backend_build_local
+  delegate_to: localhost
+  become: false
+  shell: |
+    set -e
+    cd {{ playbook_dir }}/../recipeee
+    mvn -DskipTests clean package
+
+- name: Ensure Java 17 installed
+  apt:
+    name: openjdk-17-jdk
+    state: present
+
+- name: Install MySQL server (optional)
+  when: install_mysql
+  apt:
+    name: mysql-server
+    state: present
+
+- name: Ensure mysql service started
+  when: install_mysql
+  systemd:
+    name: mysql
+    state: started
+    enabled: yes
+
+- name: Create tomcat install dir
+  file:
+    path: "{{ tomcat_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Download Tomcat
+  get_url:
+    url: "https://dlcdn.apache.org/tomcat/tomcat-10/v{{ tomcat_version }}/bin/apache-tomcat-{{ tomcat_version }}.tar.gz"
+    dest: "/tmp/apache-tomcat-{{ tomcat_version }}.tar.gz"
+    mode: '0644'
+  register: tomcat_download
+  until: tomcat_download is succeeded
+  retries: 3
+  delay: 5
+
+- name: Extract Tomcat
+  unarchive:
+    src: "/tmp/apache-tomcat-{{ tomcat_version }}.tar.gz"
+    dest: "{{ tomcat_install_dir }}"
+    extra_opts: [--strip-components=1]
+    creates: "{{ tomcat_install_dir }}/bin/catalina.sh"
+
+- name: Ensure tomcat user owns install dir
+  file:
+    path: "{{ tomcat_install_dir }}"
+    state: directory
+    recurse: yes
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+
+- name: Create tomcat systemd unit
+  template:
+    src: tomcat.service.j2
+    dest: /etc/systemd/system/{{ tomcat_service_name }}.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Reload systemd daemon
+  systemd:
+    daemon_reload: yes
+
+- name: Ensure tomcat service is enabled and started
+  systemd:
+    name: "{{ tomcat_service_name }}"
+    state: started
+    enabled: yes
+
+- name: Copy WAR to tomcat webapps
+  copy:
+    src: "{{ playbook_dir }}/../recipeee/target/recipeee-0.0.1-SNAPSHOT.war"
+    dest: "{{ tomcat_install_dir }}/webapps/ROOT.war"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0644'
+  notify: restart tomcat
+
+handlers:
+  - name: restart tomcat
+    systemd:
+      name: "{{ tomcat_service_name }}"
+      state: restarted

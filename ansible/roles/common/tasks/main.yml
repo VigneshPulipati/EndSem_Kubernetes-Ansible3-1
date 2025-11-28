@@ -1,0 +1,29 @@
+---
+# Common tasks: create deploy user and basic tools
+- name: Ensure apt cache is updated
+  apt:
+    update_cache: yes
+
+- name: Install basic packages
+  apt:
+    name:
+      - curl
+      - unzip
+      - wget
+      - git
+      - gnupg
+      - ca-certificates
+    state: present
+
+- name: Ensure app group exists
+  group:
+    name: "{{ app_group }}"
+    state: present
+
+- name: Ensure app user exists
+  user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    create_home: no
+    system: yes
+    shell: /usr/sbin/nologin

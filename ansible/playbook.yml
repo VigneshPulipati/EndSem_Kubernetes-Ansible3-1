@@ -1,0 +1,24 @@
+- hosts: all
+  become: yes
+  vars:
+    app_user: recipeee
+    app_group: recipeee
+    deploy_dir: /opt/recipeee
+    tomcat_version: "10.1.14"
+    tomcat_install_dir: /opt/tomcat
+    tomcat_service_name: tomcat-recipeee
+    frontend_build_local: true   # if true build frontend on control node and copy result
+    backend_build_local: true    # if true build backend on control node and copy war to target
+    install_mysql: false         # set to true if you want MySQL installed on host
+    mysql_root_password: "rootpass"
+
+  pre_tasks:
+    - name: Ensure python3 is present on apt based systems
+      apt:
+        name: python3
+        state: present
+
+  roles:
+    - role: common
+    - role: backend
+    - role: frontend

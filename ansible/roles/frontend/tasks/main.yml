@@ -1,0 +1,63 @@
+---
+# Frontend role: build (optionally local) and deploy static files to nginx
+- name: Build frontend on control node
+  when: frontend_build_local
+  delegate_to: localhost
+  become: false
+  shell: |
+    set -e
+    cd {{ playbook_dir }}/../frontend
+    npm ci
+    npm run build
+
+- name: Install nginx
+  apt:
+    name: nginx
+    state: present
+
+- name: Ensure frontend dir exists
+  file:
+    path: /var/www/recipeee-frontend
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+
+- name: Copy frontend build (local) to server
+  when: frontend_build_local
+  copy:
+    src: "{{ playbook_dir }}/../frontend/dist/"
+    dest: /var/www/recipeee-frontend/
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0644'
+
+- name: Upload nginx site template
+  template:
+    src: recipeee-frontend.conf.j2
+    dest: /etc/nginx/sites-available/recipeee-frontend
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Enable nginx site
+  file:
+    src: /etc/nginx/sites-available/recipeee-frontend
+    dest: /etc/nginx/sites-enabled/recipeee-frontend
+    state: link
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Test nginx config
+  command: nginx -t
+  register: nginx_test
+  ignore_errors: yes
+
+- name: Reload nginx when config ok
+  systemd:
+    name: nginx
+    state: reloaded
+  when: nginx_test.rc == 0

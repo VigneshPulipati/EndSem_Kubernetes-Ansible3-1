@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-RecipeeeApplication<recipeee>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.manik.recipeee.RecipeeeApplication",
+            "projectName": "recipeee",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}
